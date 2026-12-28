@@ -78,6 +78,7 @@ export function createCallHandler(settings: Settings) {
           'X-API-Key': settings.ULTRAVOX_API_KEY,
         },
         body: JSON.stringify(getCallConfig()),
+        redirect: 'error', // A redirect would send the API key to another address.
         signal: AbortSignal.timeout(API_TIMEOUT_MS),
       });
       if (!result.ok) {
