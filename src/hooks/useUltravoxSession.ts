@@ -39,7 +39,7 @@ export function useUltravoxSession(joinURL: string | undefined, muted: boolean) 
 
     return () => {
       session.removeEventListener("status", handleStatusChange);
-      session.removeEventListener("transcript", handleTranscriptChange);
+      session.removeEventListener("transcripts", handleTranscriptChange);
       setStatus(UltravoxSessionStatus.IDLE);
       setSession(null);
       session.leaveCall();

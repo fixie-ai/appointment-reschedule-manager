@@ -8,7 +8,7 @@ const AppHeader: React.FC = () => {
         <div className="font-mono text-sm text-left mt-6">
           Instructions:
           <ol className="list-decimal list-inside p-4 w-3xl">
-            <li>Click the "Start Call" button.</li>
+            <li>Enter the demo password and click the "Start Call" button.</li>
             <li>Answer the call with something like "Hello". The agent will start talking.</li>
             <li>Watch the stages get completed. You can click the stage action buttons to manually trigger stage actions.</li>
             <li>You can also enter instructions via text using the input below. "Wrap Up Call" button will inject an instruction to the agent.</li>

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { UltravoxSessionStatus } from "ultravox-client";
 import { checkDateAvailability } from "./utils/date-checker";
 import { getAvailableActions, initializeStateMachine, transition } from "./stateMachine/stateMachine";
-import { StateEnum, ACTION_DESCRIPTIONS } from "./config/states";
+import { StateEnum } from "./config/states";
 import { getTemplate } from "./stateMachine/stateMachineBuilder";
-import { getSystemPrompt, getInstructionsFromTemplate } from "./config/systemPrompt";
-import { AppointmentDetails, CallState } from "./config/types";
+import { getInstructionsFromTemplate } from "./config/systemPrompt";
+import { appointmentDetails } from "./config/appointment";
+import { CallState } from "./config/types";
+import { createCall } from "./create-call";
 import { useUltravoxSession } from "./hooks/useUltravoxSession";
 import StateMachineVisualization from "./components/StateMachineVisualization";
 import TranscriptDisplay from "./components/TranscriptDisplay";
@@ -14,111 +16,6 @@ import CallControls from "./components/CallControls";
 import CallStatus from "./components/CallStatus";
 import AppHeader from "./components/AppHeader";
 
-// Sample appointment details - in a real app, this would come from a database or API
-const appointmentDetails: AppointmentDetails = {
-  client_name: "Steve Jackson",
-  client_first: "Steve",
-  company_name: "Medical Depot",
-  appointment_date: "April 15, 2025",
-  appointment_time: "2:30 PM",
-  alt_date_1: "April 16, 2025",
-  alt_time_1: "10:00 AM",
-  alt_date_2: "April 17, 2025",
-  alt_time_2: "3:15 PM",
-};
-
-// Function to create and start a new Ultravox call
-// Note: This should be done server-side in any production deployment
-async function createUltravoxCall(
-  details: AppointmentDetails, 
-  initialCallState: CallState
-): Promise<string> {
-  const response = await fetch("https://api.ultravox.ai/api/calls", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Unsafe-API-Key": import.meta.env.VITE_ULTRAVOX_API_KEY,
-    },
-    body: JSON.stringify({
-      systemPrompt: getSystemPrompt(details),
-      voice: "Mark",
-      firstSpeakerSettings: {
-        user: {},
-      },
-      initialMessages: [
-        {
-          role: "MESSAGE_ROLE_USER",
-          text: getInstructionsFromTemplate(
-            getTemplate(initialCallState.currentState)({
-              details,
-              callData: initialCallState.callData,
-              previousState: initialCallState.previousState
-            })
-          ),
-        },
-      ],
-      selectedTools: [
-        {
-          toolName: "hangUp",
-        },
-        {
-          temporaryTool: {
-            modelToolName: "updateState",
-            description: "Updates the current state and call data. Only use actions that are valid for the current state.",
-            client: {},
-            dynamicParameters: [
-              {
-                name: "action",
-                location: "PARAMETER_LOCATION_BODY",
-                schema: {
-                  type: "string",
-                  enum: Object.keys(ACTION_DESCRIPTIONS),
-                  description: "The action to perform in the current state. IMPORTANT: Only use actions that are valid for the current state. For example, in 'reschedule_offering' state, you can only use 'new_date_confirmed' or 'cancel_appointment'.",
-                },
-              },
-              {
-                name: "additionalData",
-                location: "PARAMETER_LOCATION_BODY",
-                schema: {
-                  type: "object",
-                  description: "Additional data to update in the call state.",
-                  additionalProperties: true
-                },
-              },
-            ],
-            defaultReaction: "AGENT_REACTION_SPEAKS_ONCE",
-          },
-        },
-        {
-          temporaryTool: {
-            modelToolName: "checkDesiredDate",
-            description:
-              "Check if the desired date is available for an appointment.",
-            client: {},
-            dynamicParameters: [
-              {
-                name: "date",
-                location: "PARAMETER_LOCATION_BODY",
-                schema: {
-                  type: "string",
-                  format: "date-time",
-                  description: "The ISO 8601 datetime to check.",
-                },
-              },
-            ],
-          },
-        },
-      ],
-    }),
-  });
-
-  if (response.status >= 400) {
-    throw new Error("Failed to create call: " + (await response.text()));
-  }
-
-  const { joinUrl } = await response.json();
-  return joinUrl;
-}
 interface TextInputProps {
   onSubmit: (text: string) => void;
 }
@@ -238,7 +135,7 @@ function App() {
   }, [session]);
 
   // Function to start a new call
-  const startNewCall = async () => {
+  const startNewCall = async (password: string) => {
     setIsStartingCall(true);
     try {
       // Initialize the state machine
@@ -247,11 +144,11 @@ function App() {
       setAvailableActions(getAvailableActions(StateEnum.INITIAL));
       
       // Create the call
-      const joinUrl = await createUltravoxCall(appointmentDetails, initialState);
+      const joinUrl = await createCall(password);
       setJoinURL(joinUrl);
     } catch (error) {
       console.error("Failed to start call:", error);
-      alert(`Failed to start call: ${error}`);
+      alert(`Failed to start call: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
       setIsStartingCall(false);
     }
